@@ -82,23 +82,8 @@ in several periods.
    `uv run household-bench-eval describe --task <task>` prints the answer format each task
    expects.
 
-   To query a model through [OpenRouter](https://openrouter.ai), set `OPENROUTER_API_KEY`
-   and run `generate` once per split. It writes these rows to `<output-dir>/<task>.jsonl`:
-
-   ```bash
-   uv run household-bench-eval generate \
-     --model google/gemini-4-carbon \
-     --prompts-dir data/householdbench_evalsample/pre_cutoff \
-     --output-dir predictions/my_model/pre_cutoff
-   ```
-
-   `--reasoning-effort`, `--temperature`, `--max-tokens` (default 8,192) and `--provider`
-   (serve every row from one provider) set the request; unset values are left to the
-   provider. `--api-base` points it at any other OpenAI-compatible server, such as a local
-   vLLM (name its key variable with `--api-key-env`). A rerun sends only the rows not yet
-   written. An empty answer (the token limit reached before any answer text, or a content
-   filter) is written once with an `error` field rather than retried, and each row keeps
-   the token counts and cost the API reports. Try `--max-rows-per-task 5` first to check the cost.
+   To do this through OpenRouter, run `household-bench-eval generate`; see
+   [docs/generate.md](docs/generate.md).
 
 4. **Score each task:**
 
@@ -316,7 +301,7 @@ including target names and label sets.
 src/household_bench_eval/   scoring package: task specs, parsing, metrics, CLI, generate
 tests/                      pytest suite for the scoring package
 configs/experiments/        batch-scoring configs for the evaluation sample
-docs/                       answer format of every task
+docs/                       answer format of every task; querying a model
 scripts/
   run_pipeline.py           runs the whole construction pipeline
   1_preprocessing/          one builder per source survey, plus variable mappings
