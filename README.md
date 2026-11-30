@@ -82,6 +82,9 @@ in several periods.
    `uv run household-bench-eval describe --task <task>` prints the answer format each task
    expects.
 
+   To do this through OpenRouter, run `household-bench-eval generate`; see
+   [docs/generate.md](docs/generate.md).
+
 4. **Score each task:**
 
    ```bash
@@ -295,10 +298,10 @@ including target names and label sets.
 ## Repository layout
 
 ```text
-src/household_bench_eval/   scoring package: task specs, parsing, metrics, CLI
+src/household_bench_eval/   scoring package: task specs, parsing, metrics, CLI, generate
 tests/                      pytest suite for the scoring package
 configs/experiments/        batch-scoring configs for the evaluation sample
-docs/                       answer format of every task
+docs/                       answer format of every task; querying a model
 scripts/
   run_pipeline.py           runs the whole construction pipeline
   1_preprocessing/          one builder per source survey, plus variable mappings
