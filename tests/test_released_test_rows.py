@@ -62,6 +62,9 @@ def test_the_released_split_positions_give_the_released_sample():
     old = frame[frame.split.eq("pre_cutoff_test")].sort_values("split_position").head(200)
     new = pretest_sample(frame, task_id=TASK, requested_rows=200)
     assert new["id"].tolist() == old["id"].tolist()
+    # Every stored key matches a rebuilt row, so the pin is active and not silently off.
+    keys = {released_row_key(TASK, i, t) for i, t in zip(old["id"], old["time"])}
+    assert keys == set(load_released_test_rows()[TASK])
 
 
 def test_fallback_tasks_keep_released_test_rows_in_the_test_pool():

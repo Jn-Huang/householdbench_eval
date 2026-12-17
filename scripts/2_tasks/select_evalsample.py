@@ -17,7 +17,13 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from scripts.utils.io import sha256_file
-from scripts.utils.sampling import interleave_prefix, pretest_sample, validate_sampling_sidecar
+from scripts.utils.sampling import (
+    interleave_prefix,
+    load_released_test_rows,
+    pretest_sample,
+    released_row_key,
+    validate_sampling_sidecar,
+)
 
 # These settings reproduce the paper's evaluation sample. Changing them defines a new sample.
 ROWS_PER_TASK = 200
@@ -55,6 +61,12 @@ for task in tasks.itertuples(index=False):
     # Retain the original pre-cutoff membership; do not reassign February rows. The
     # released test rows come first, so a provider revision replaces only the rows it touches.
     pre = pretest_sample(sidecar, task_id=task.task_id, requested_rows=ROWS_PER_TASK)
+    released = load_released_test_rows().get(task.task_id, {})
+    found = sum(released_row_key(task.task_id, i, t) in released for i, t in zip(pre["id"], pre["time"]))
+    if found < len(released):
+        print(f"Warning: {task.task_id}: {found} of the {len(released)} released test rows are in this "
+              "build's test sample; the others are missing or no longer test rows, so its test prompts "
+              "differ from the paper's.", flush=True)
     keys = pd.MultiIndex.from_frame(sidecar[["id", "time"]])
     pre_indices = keys.get_indexer(pd.MultiIndex.from_frame(pre[["id", "time"]])).tolist()
 

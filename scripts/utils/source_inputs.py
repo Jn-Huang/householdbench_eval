@@ -17,6 +17,8 @@ PRODUCTION_MODULES = ("numpy", "pandas", "pyarrow", "openpyxl")
 # Set by run_pipeline.py --allow-changed-inputs: a downloaded file whose checksum differs gives
 # a warning instead of an error. The test prompts are then checked against the published ones.
 ALLOW_CHANGED_INPUTS = "HOUSEHOLDBENCH_ALLOW_CHANGED_INPUTS"
+# Inputs let through by that option in this process, for a summary at the end.
+changed_inputs: list[Path] = []
 XGBOOST_MODULES = ("xgboost",)
 
 
@@ -107,6 +109,7 @@ def validate_source_inputs(
                     "after the rebuild.",
                     file=sys.stderr, flush=True,
                 )
+                changed_inputs.append(path)
             elif observed != expected:
                 raise ValueError(f"Input fingerprint differs: {path}; expected {expected}, observed {observed}. Obtain the reference vintage; do not replace its checksum to accept changed data.")
     return len(rows)

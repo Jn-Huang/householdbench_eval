@@ -27,6 +27,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from scripts.utils.parallel import available_cpus, python_step, run_steps
 from scripts.utils.source_inputs import (
     ALLOW_CHANGED_INPUTS,
+    changed_inputs,
     check_production_dependencies,
     validate_source_inputs,
 )
@@ -68,15 +69,22 @@ if not args.check_inputs and any(
         "running the production pipeline. Use an individual prompt script for diagnostic renders."
     )
 
+# Inherited by every source builder; only this option may set it.
 if args.allow_changed_inputs:
-    os.environ[ALLOW_CHANGED_INPUTS] = "1"  # inherited by every source builder
+    os.environ[ALLOW_CHANGED_INPUTS] = "1"
+else:
+    os.environ.pop(ALLOW_CHANGED_INPUTS, None)
 
 # Fail before construction if a required library or input file is missing.
 # Each source builder verifies its own checksums before reading its data.
 check_production_dependencies(xgboost=args.xgboost)
 input_count = validate_source_inputs(root=PROJECT_ROOT, verify_checksums=args.check_inputs)
 if args.check_inputs:
-    print(f"Verified {input_count} source/file entries; no products were rebuilt.")
+    if changed_inputs:
+        print(f"Checked {input_count} source/file entries; {len(changed_inputs)} differ from the reference "
+              "version (allowed by --allow-changed-inputs). No products were rebuilt.")
+    else:
+        print(f"Verified {input_count} source/file entries; no products were rebuilt.")
     raise SystemExit(0)
 
 import pandas as pd
@@ -165,3 +173,6 @@ if args.xgboost:
 else:
     print("Skipped the XGBoost baselines; add --xgboost to fit them.", flush=True)
 print("HouseholdBench production build completed.", flush=True)
+if args.allow_changed_inputs:
+    print("Built with --allow-changed-inputs: the step logs in output/pipeline_logs name any input that "
+          "differs from the reference version. Check the test prompts before you use them.", flush=True)
