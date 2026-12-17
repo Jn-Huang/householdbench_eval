@@ -76,8 +76,10 @@ reference versions. The CPS, Census and CEX Diary downloads have no stored check
 Census and ICPSR files carry the download time or the downloader's name, and IPUMS
 serves only its current CPS revision. The pipeline then runs all stages and replaces derived
 files. It does not download data. The pipeline was built on macOS ARM64 (where XGBoost
-needs `brew install libomp`); on Linux the environment installs and the supplied inputs
-pass their checksums, but a full rebuild has not yet been run there.
+needs `brew install libomp`). A full rebuild on Linux x86-64 from the reference inputs gives
+the released prompts and splits exactly. A few growth rates in the tables differ from the
+release in their last digits (about 1e-14 relative), because the two systems' math
+libraries round powers differently.
 
 To use the 17 released tasks without rebuilding them, download them from Hugging
 Face ([Getting the data](../README.md#getting-the-data)) into `data/householdbench/`
