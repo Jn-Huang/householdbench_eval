@@ -214,7 +214,9 @@ source revisions or record ordering. If `--check-inputs` reports a mismatch,
 check the requested version, variables and format; changing the stored checksum
 does not make a different input equivalent. If the provider has revised the data
 since the release, `run_pipeline.py --allow-changed-inputs` warns and continues;
-the released test rows that are still in the data stay in the test sample.
+the released test rows that are still in the data stay in the test sample. The
+option also lets `labor_cps_ui` continue when a CPS revision changes its expected
+row count, which otherwise stops the whole build.
 
 ### CEX Diary
 

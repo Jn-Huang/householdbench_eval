@@ -11,6 +11,7 @@ month t+1.
 from __future__ import annotations
 
 import hashlib
+import os
 import sys
 from pathlib import Path
 
@@ -29,6 +30,7 @@ from scripts.utils.io import sha256_file
 
 from scripts.utils import cps
 from scripts.utils.sampling import sample_task_records
+from scripts.utils.source_inputs import ALLOW_CHANGED_INPUTS
 from scripts.utils.table_schema import write_public_table
 
 
@@ -711,9 +713,10 @@ step_counts[9] = len(selected)
 if len(selected) != len(pool):
     raise RuntimeError(f"{TASK_ID}: the all-duration pool is below the cap but selection dropped records.")
 if len(selected) != EXPECTED_SELECTED_ROWS:
-    raise RuntimeError(
-        f"{TASK_ID}: expected {EXPECTED_SELECTED_ROWS:,} rows from the frozen inputs, got {len(selected):,}."
-    )
+    message = f"{TASK_ID}: expected {EXPECTED_SELECTED_ROWS:,} rows from the frozen inputs, got {len(selected):,}."
+    if os.environ.get(ALLOW_CHANGED_INPUTS) != "1":
+        raise RuntimeError(f"{message} If IPUMS revised the CPS data, rerun with --allow-changed-inputs.")
+    print(f"Warning: {message} Continuing because of --allow-changed-inputs.", file=sys.stderr, flush=True)
 write_public_table(selected, task_id=TASK_ID, public_path=TABLE_PATH)
 
 steps = [
