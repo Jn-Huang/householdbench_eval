@@ -51,3 +51,18 @@ def test_xgboost_is_imported_only_for_the_baselines(monkeypatch):
     assert "xgboost" not in imported
     source_inputs.check_production_dependencies(xgboost=True)
     assert imported[-1] == "xgboost"
+
+
+def test_a_changed_download_can_be_allowed_but_not_a_supplied_file(tmp_path, monkeypatch, capsys):
+    (tmp_path / "survey.csv").write_text("revised\n")
+    (tmp_path / "crosswalk.csv").write_text("revised\n")
+    old = hashlib.sha256(b"a\n").hexdigest()
+    manifest = tmp_path / "manifest.csv"
+    manifest.write_text(HEADER + f"s,survey.csv,v,section,download,data,{old}\n")
+    monkeypatch.setenv(source_inputs.ALLOW_CHANGED_INPUTS, "1")
+    assert validate_source_inputs(root=tmp_path, manifest_path=manifest) == 1
+    assert "survey.csv differs from the reference version" in capsys.readouterr().err
+
+    manifest.write_text(HEADER + f"s,crosswalk.csv,v,section,supplied,data,{old}\n")
+    with pytest.raises(ValueError, match="fingerprint differs"):
+        validate_source_inputs(root=tmp_path, manifest_path=manifest)

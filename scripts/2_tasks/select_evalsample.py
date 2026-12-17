@@ -17,7 +17,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from scripts.utils.io import sha256_file
-from scripts.utils.sampling import interleave_prefix, split_prefix, validate_sampling_sidecar
+from scripts.utils.sampling import interleave_prefix, pretest_sample, validate_sampling_sidecar
 
 # These settings reproduce the paper's evaluation sample. Changing them defines a new sample.
 ROWS_PER_TASK = 200
@@ -52,8 +52,9 @@ for task in tasks.itertuples(index=False):
     if len(sidecar) != int(task.benchmark_rows):
         raise ValueError(f"{task.task_id}: split and task row counts differ.")
 
-    # Retain the original pre-cutoff membership; do not reassign February rows.
-    pre = split_prefix(sidecar, split="pre_cutoff_test", requested_rows=ROWS_PER_TASK)
+    # Retain the original pre-cutoff membership; do not reassign February rows. The
+    # released test rows come first, so a provider revision replaces only the rows it touches.
+    pre = pretest_sample(sidecar, task_id=task.task_id, requested_rows=ROWS_PER_TASK)
     keys = pd.MultiIndex.from_frame(sidecar[["id", "time"]])
     pre_indices = keys.get_indexer(pd.MultiIndex.from_frame(pre[["id", "time"]])).tolist()
 

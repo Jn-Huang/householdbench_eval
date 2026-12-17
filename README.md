@@ -148,8 +148,9 @@ Details are in [`scripts/README.md`](scripts/README.md).
 
    [`scripts/README.md`](scripts/README.md#manual-downloads) lists the exact variables,
    samples and formats for each extract. The Michigan archive revises its data, so a
-   new extract can fail its checksum and stop the pipeline; open an issue rather than
-   editing the stored checksum.
+   new extract can fail its checksum and stop the pipeline. Don't edit the stored
+   checksum; run the pipeline with `--allow-changed-inputs` instead, which warns and
+   continues, and then check the test prompts (step 6).
 
 4. **Check the inputs:**
 
@@ -176,6 +177,13 @@ Details are in [`scripts/README.md`](scripts/README.md).
    paper's test prompts for the 17 released tasks, compare the SHA-256 values in
    `data/householdbench_evalsample/manifest.csv` with the `manifest.csv` of the Hugging
    Face test set (the rebuild overwrites a copy kept in that folder).
+
+   When a provider has revised its data since the release, a few test prompts can differ
+   or be missing. The pipeline keeps every released test row that is still in the data,
+   listed by a hash of task, id and time in
+   [`scripts/2_tasks/released_test_rows.csv`](scripts/2_tasks/released_test_rows.csv), and
+   fills a gap with the next test row. A revision therefore changes only the test rows it
+   touches, not the rest of their quarter.
 
 ## Tasks and dataset statistics
 

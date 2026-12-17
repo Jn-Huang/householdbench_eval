@@ -10,15 +10,16 @@ import os
 import random
 import re
 import shutil
+from collections.abc import Mapping, Sequence
+from functools import cache
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 import numpy as np
 import pandas as pd
 
 from scripts.utils.table_schema import canonical_public_metadata
 from scripts.utils.task_registry import load_task_registry
-
 
 # Fixed replication settings. Both quarter and row splits use these shares;
 # the same integer weights govern redistribution of unused historical budgets.
@@ -57,6 +58,9 @@ SUMMARY_COLUMNS = (
     "fallback_used",
 )
 QUARTER_PATTERN = re.compile(r"^[0-9]{4}Q[1-4]$")
+# The released pre-cutoff test rows, by a hash of task, id and time. A provider revision that
+# adds or drops one row would otherwise reshuffle a whole quarter and replace most test rows.
+RELEASED_TEST_ROWS_PATH = Path(__file__).resolve().parents[1] / "2_tasks" / "released_test_rows.csv"
 
 
 def _iso_date(date_text: object, *, label: str) -> dt.date:
@@ -85,6 +89,39 @@ def stable_seed(seed: int, *parts: object) -> int:
         raise TypeError("seed must be an integer.")
     text = "|".join([str(seed), *(str(part) for part in parts)])
     return int(hashlib.sha256(text.encode("utf-8")).hexdigest()[:16], 16)
+
+
+def released_row_key(task_id: str, row_id: object, time: object) -> str:
+    """Hash of a row's id and time, so the list of test rows names no survey identifier."""
+    return hashlib.sha256(f"{task_id}\t{row_id}\t{time}".encode()).hexdigest()[:16]
+
+
+@cache
+def load_released_test_rows(path: Path = RELEASED_TEST_ROWS_PATH) -> dict[str, dict[str, int]]:
+    """Map each task to its released test rows: row key to released split position."""
+    table = pd.read_csv(path, dtype={"task_id": str, "row_key": str, "split_position": int})
+    if table.duplicated(["task_id", "row_key"]).any():
+        raise ValueError(f"Duplicate test rows in {path}.")
+    return {
+        task_id: dict(zip(group["row_key"], group["split_position"], strict=True))
+        for task_id, group in table.groupby("task_id")
+    }
+
+
+def _released_rows_first(
+    order: Sequence[int], keys: Sequence[str], test_rows: Mapping[str, int]
+) -> list[int]:
+    """Move released test rows to the front in their released order; keep the rest in order.
+
+    With the inputs the release was built from, the test rows already come first, so the
+    order does not change.
+    """
+    ranked = sorted(
+        (test_rows[key], item) for item, key in zip(order, keys, strict=True) if key in test_rows
+    )
+    first = [item for _, item in ranked]
+    chosen = set(first)
+    return first + [item for item in order if item not in chosen]
 
 
 def load_sampling_config() -> dict[str, Any]:
@@ -209,7 +246,11 @@ def _canonical_indices(
 
 
 def _fallback_membership(
-    canonical_pre_indices: list[int], *, task_id: str, config: dict[str, Any]
+    canonical_pre_indices: list[int],
+    *,
+    task_id: str,
+    config: dict[str, Any],
+    test_rows: Mapping[int, int] | None = None,
 ) -> dict[int, str]:
     n_rows = len(canonical_pre_indices)
     validation_rows = max(
@@ -227,6 +268,14 @@ def _fallback_membership(
         )
     shuffled = list(canonical_pre_indices)
     random.Random(stable_seed(config["seed"], task_id, "row_fallback")).shuffle(shuffled)
+    if test_rows:
+        # Keep the released test rows in the test pool; with the release's inputs they are
+        # already there, and every pool keeps its rows.
+        ranked = sorted((position, index) for index, position in test_rows.items())
+        chosen = [index for _, index in ranked][:pretest_rows]
+        chosen_set = set(chosen)
+        rest = [index for index in shuffled if index not in chosen_set]
+        shuffled = rest[:validation_rows] + chosen + rest[validation_rows:]
     membership = {index: "validation" for index in shuffled[:validation_rows]}
     membership.update(
         {
@@ -372,6 +421,11 @@ def _assign_membership_and_within_period_order(
     pre_indices = work.index[releases.le(cutoff)].tolist()
     post_indices = work.index[releases.gt(cutoff)].tolist()
     fallback_used = task_id in set(config["row_fallback_tasks"])
+    test_rows = load_released_test_rows().get(task_id, {})
+    row_keys = pd.Series(
+        [released_row_key(task_id, row_id, time) for row_id, time in zip(work["id"], work["time"])],
+        index=work.index,
+    )
     split_by_index = {index: "post_cutoff_test" for index in post_indices}
     if fallback_used:
         canonical_pre = _canonical_indices(
@@ -381,7 +435,14 @@ def _assign_membership_and_within_period_order(
             order_registry=order_registry,
         )
         split_by_index.update(
-            _fallback_membership(canonical_pre, task_id=task_id, config=config)
+            _fallback_membership(
+                canonical_pre,
+                task_id=task_id,
+                config=config,
+                test_rows={
+                    i: test_rows[row_keys[i]] for i in canonical_pre if row_keys[i] in test_rows
+                },
+            )
         )
     else:
         pre_quarters = sorted(work.loc[pre_indices, "split_quarter"].unique().tolist())
@@ -406,6 +467,8 @@ def _assign_membership_and_within_period_order(
             order_registry=order_registry,
         )
         random.Random(stable_seed(config["seed"], task_id, split, quarter)).shuffle(canonical)
+        if split == "pre_cutoff_test":
+            canonical = _released_rows_first(canonical, row_keys[canonical].tolist(), test_rows)
         within[np.asarray(canonical, dtype=np.int64)] = np.arange(1, len(canonical) + 1)
     if not np.all(within >= 1):
         raise RuntimeError(f"{task_id}: within-period order is incomplete.")
@@ -790,6 +853,11 @@ def build_partitioned_sampling_registry(
                 random.Random(stable_seed(config["seed"], task_id, split, quarter)).shuffle(
                     canonical
                 )
+                if split == "pre_cutoff_test":
+                    keys = [
+                        released_row_key(task_id, cell.at[i, "id"], cell.at[i, "time"]) for i in canonical
+                    ]
+                    canonical = _released_rows_first(canonical, keys, load_released_test_rows().get(task_id, {}))
                 ordered = cell.loc[canonical, ["id", "time", "release_date"]].reset_index(
                     drop=True
                 )
@@ -967,6 +1035,28 @@ def sample_task_records(
     if len(selected) != summary["exported_rows"]:
         raise RuntimeError(f"{task_id}: selected rows do not reconcile with the sampling registry.")
     return selected, registry, summary
+
+
+def pretest_sample(sidecar: pd.DataFrame, *, task_id: str, requested_rows: int) -> pd.DataFrame:
+    """Select the pre-cutoff test sample: the released test rows that are present, then
+    further test rows by split position.
+
+    With the release's inputs this is the first `requested_rows` split positions. When a
+    provider revision removes or adds a row, the other released test rows stay in the sample.
+    """
+    if isinstance(requested_rows, bool) or not isinstance(requested_rows, int) or requested_rows < 0:
+        raise ValueError("requested_rows must be a nonnegative integer.")
+    pool = sidecar.loc[sidecar["split"].eq("pre_cutoff_test") & sidecar["split_position"].notna()]
+    test_rows = load_released_test_rows().get(task_id, {})
+    released = [
+        test_rows.get(released_row_key(task_id, row_id, time), math.inf)
+        for row_id, time in zip(pool["id"], pool["time"], strict=True)
+    ]
+    order = pd.DataFrame(
+        {"released": released, "position": pd.to_numeric(pool["split_position"], errors="raise")},
+        index=pool.index,
+    ).sort_values(["released", "position"], kind="mergesort")
+    return pool.loc[order.index[:requested_rows]].reset_index(drop=True)
 
 
 def split_prefix(

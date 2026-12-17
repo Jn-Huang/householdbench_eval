@@ -8,6 +8,8 @@ available CPUs; --jobs 1 runs every step in sequence). The CPS, CEX Diary and CP
 linking steps also use their own worker processes, whatever N is.
 Use --xgboost to also fit the XGBoost baselines; by default the build stops after
 the evaluation sample.
+Use --allow-changed-inputs to continue with a downloaded survey file whose checksum
+differs from the reference version, for example after a provider revised its data.
 """
 
 # %% 1. Paths, settings and required inputs
@@ -23,7 +25,11 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from scripts.utils.parallel import available_cpus, python_step, run_steps
-from scripts.utils.source_inputs import check_production_dependencies, validate_source_inputs
+from scripts.utils.source_inputs import (
+    ALLOW_CHANGED_INPUTS,
+    check_production_dependencies,
+    validate_source_inputs,
+)
 
 # Models are fitted sequentially; this controls the threads within each fit.
 XGBOOST_THREADS = 4
@@ -38,6 +44,11 @@ parser.add_argument(
     help="Source builders and tasks to run at once (default: available CPUs). "
          "Each step holds its data in memory, so lower this on machines with little RAM; "
          "the CPS builder's own workers need about 32 GB even with --jobs 1.",
+)
+parser.add_argument(
+    "--allow-changed-inputs", action="store_true",
+    help="Warn instead of stopping when a downloaded survey file differs from the reference "
+         "version. Check the test prompts after the rebuild.",
 )
 parser.add_argument(
     "--xgboost", action="store_true",
@@ -56,6 +67,9 @@ if not args.check_inputs and any(
         "Unset HOUSEHOLDBENCH_RENDER_PROMPT_LIMIT and HB_PROMPT_OUTPUT_ROOT before "
         "running the production pipeline. Use an individual prompt script for diagnostic renders."
     )
+
+if args.allow_changed_inputs:
+    os.environ[ALLOW_CHANGED_INPUTS] = "1"  # inherited by every source builder
 
 # Fail before construction if a required library or input file is missing.
 # Each source builder verifies its own checksums before reading its data.

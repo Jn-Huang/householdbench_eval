@@ -4,7 +4,9 @@ import csv
 import gzip
 import hashlib
 import importlib
+import os
 from pathlib import Path
+import sys
 import zipfile
 
 from scripts.utils.io import sha256_file
@@ -12,6 +14,9 @@ from scripts.utils.io import sha256_file
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 INPUT_MANIFEST = PROJECT_ROOT / "scripts/1_preprocessing/input_manifest.csv"
 PRODUCTION_MODULES = ("numpy", "pandas", "pyarrow", "openpyxl")
+# Set by run_pipeline.py --allow-changed-inputs: a downloaded file whose checksum differs gives
+# a warning instead of an error. The test prompts are then checked against the published ones.
+ALLOW_CHANGED_INPUTS = "HOUSEHOLDBENCH_ALLOW_CHANGED_INPUTS"
 XGBOOST_MODULES = ("xgboost",)
 
 
@@ -95,6 +100,13 @@ def validate_source_inputs(
         expected = row["sha256"]
         if verify_checksums and expected:
             observed = input_sha256(path)
-            if observed != expected:
+            if observed != expected and row["kind"] == "download" and os.environ.get(ALLOW_CHANGED_INPUTS) == "1":
+                print(
+                    f"Warning: {path} differs from the reference version (expected {expected}, observed "
+                    f"{observed}). Continuing because of --allow-changed-inputs; check the test prompts "
+                    "after the rebuild.",
+                    file=sys.stderr, flush=True,
+                )
+            elif observed != expected:
                 raise ValueError(f"Input fingerprint differs: {path}; expected {expected}, observed {observed}. Obtain the reference vintage; do not replace its checksum to accept changed data.")
     return len(rows)
