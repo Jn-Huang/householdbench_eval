@@ -1,6 +1,7 @@
 """Numbers in the task tables must read the same on every platform, as in the release."""
 
 import csv
+import importlib.util
 import math
 import sys
 from pathlib import Path
@@ -36,6 +37,14 @@ def test_long_numbers_read_as_in_the_release(text: str, value: float, shown: str
     assert f"{released_float(text):.2f}" == shown
 
 
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [("12345678901234567890", 1.2345678901234567e19), ("1.2345678901234567e-310", 1.23456789012346e-310)],
+)
+def test_very_large_and_small_numbers(text: str, value: float) -> None:
+    assert released_float(text) == value
+
+
 @pytest.mark.parametrize("text", ["0", "3855.5", "-12.25", "1e-05", "100", ".5", "5.", "inf"])
 def test_short_numbers_are_exact(text: str) -> None:
     assert released_float(text) == float(text)
@@ -63,3 +72,18 @@ def test_read_public_table_uses_the_released_reader(tmp_path: Path) -> None:
     table = read_public_table(path, task_id=task)
     assert table.loc[0, "unemployment_rate_5y_mean"] == 5.1049999999999995
     assert table[spec["targets"]].dtypes.eq("float64").all()
+
+
+def test_cex_builder_reads_amounts_as_in_the_release(tmp_path: Path) -> None:
+    spec = importlib.util.spec_from_file_location("cex_build", ROOT / "scripts/1_preprocessing/cex.py")
+    cex = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cex)
+    amounts = [column for column in cex.FINAL_COLS if column.startswith("cons_")]
+    path = tmp_path / "candidates.csv"
+    row = {"newid": "0012345", **dict.fromkeys(amounts, "288.99989999999997"), amounts[-1]: ""}
+    path.write_text(",".join(row) + "\n" + ",".join(row.values()) + "\n", encoding="utf-8")
+    records = cex.read_candidates(path)
+    assert records.loc[0, "newid"] == "0012345"
+    assert records.loc[0, amounts[:-1]].eq(288.99989999999997).all()
+    assert math.isnan(records.loc[0, amounts[-1]])
+    assert records[amounts].dtypes.eq("float64").all()

@@ -20,10 +20,13 @@ NUMBER = re.compile(r"([+-]?)(\d*)\.?(\d*)(?:[eE]([+-]?\d+))?")
 
 
 def released_float(text: str) -> float:
-    """Convert one CSV field; an empty field is missing. Use as a `read_csv` converter."""
+    """Convert one CSV field, for use as a `read_csv` converter.
+
+    An empty field is missing, as the pipeline writes it; `NA` and other text is an error.
+    """
     if not text:
         return float("nan")
-    if len(text) < 16 and "e" not in text:  # at most 15 digits: every parser is exact
+    if len(text) < 16 and "e" not in text.lower():  # at most 15 digits: every parser is exact
         return float(text)
     match = NUMBER.fullmatch(text)
     if match is None or not (match[2] or match[3]):
