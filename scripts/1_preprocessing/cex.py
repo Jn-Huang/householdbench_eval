@@ -14,6 +14,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from scripts.utils.io import exclusive_lock
+from scripts.utils.released_floats import released_float
 from scripts.utils.source_inputs import validate_source_inputs
 
 RAW_DIR = Path("data/raw/micro/cex/interview")
@@ -1295,6 +1296,10 @@ def main():
             "cex_source_member": "string",
             "cex_quarter_token": "string",
             "state": "string",
+        },
+        # Sums of two quarters need 17 digits, which pandas reads differently by platform.
+        converters={
+            column: released_float for column in FINAL_COLS if column.startswith("cons_")
         },
     )
     df = reconcile_cex_records(candidates)
