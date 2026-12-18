@@ -150,7 +150,7 @@ Details are in [`scripts/README.md`](scripts/README.md).
    samples and formats for each extract. The Michigan archive revises its data, so a
    new extract can fail its checksum and stop the pipeline. Don't edit the stored
    checksum; run the pipeline with `--allow-changed-inputs` instead, which warns and
-   continues, and then check the test prompts (step 6).
+   continues. The build then reports how many test prompts differ (step 6).
 
 4. **Check the inputs:**
 
@@ -173,10 +173,33 @@ Details are in [`scripts/README.md`](scripts/README.md).
 
 6. **Find the outputs** in `data/householdbench/` (tables, prompts, splits, and XGBoost
    predictions with `--xgboost`), `data/householdbench_evalsample/` (the paper's test
-   prompts) and `output/` (construction summaries and diagnostics). To confirm you reproduced the
-   paper's test prompts for the 17 released tasks, compare the SHA-256 values in
+   prompts) and `output/` (construction summaries and diagnostics).
+
+   The pipeline ends by comparing the 6,079 pre-cutoff test prompts with the release. For
+   each task it prints how many rows match, changed, are missing, or are new rows that took
+   the place of missing ones. Then it prints a total, such as `All 6,079 test prompts match
+   the release.` It lists the rows that changed or are missing in
+   `output/householdbench/test_prompt_differences.csv`. To run the comparison on its own,
+   for example on prompts you copied elsewhere:
+
+   ```bash
+   uv run python scripts/2_tasks/check_test_prompts.py --prompts-dir data/householdbench_evalsample/pre_cutoff
+   ```
+
+   The repository can't ship the prompts of the 15 rebuilt tasks. A checksum of one prompt
+   could be reversed by trying the few answers a survey row can hold, so the comparison uses
+   SHA-256 checksums over groups of at least 10 test rows, in
+   [`scripts/2_tasks/released_test_prompt_groups.csv`](scripts/2_tasks/released_test_prompt_groups.csv).
+   Each task's rows are put into groups 8 times, each time in a different order, and a row
+   is named as changed only when all 8 of its groups differ. One or two changed rows in a
+   task are named exactly; with many, a matching row is occasionally named as well. A
+   missing row is listed by its position in the released sample, because the repository
+   lists the released rows only by a hash.
+
+   For the 17 released tasks, you can also compare the SHA-256 values in
    `data/householdbench_evalsample/manifest.csv` with the `manifest.csv` of the Hugging
-   Face test set (the rebuild overwrites a copy kept in that folder).
+   Face test set (the rebuild overwrites a copy kept in that folder). This also covers the
+   post-cutoff test prompts.
 
    When a provider has revised its data since the release, a few test prompts can differ
    or be missing. The pipeline keeps every released test row that is still in the data,
@@ -318,6 +341,7 @@ scripts/
   1_preprocessing/          one builder per source survey, plus variable mappings
   2_tasks/<task>/           01_make_table.py and 02_render_prompts.py for each task
   2_tasks/select_evalsample.py   selects the paper's test prompts
+  2_tasks/check_test_prompts.py  compares the rebuilt test prompts with the release
   3_xgboost/                XGBoost reference models
   utils/                    shared helpers
 ```
