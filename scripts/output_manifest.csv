@@ -429,6 +429,7 @@ stage,producer,path,kind
 2_tasks,scripts/2_tasks/select_evalsample.py,data/householdbench_evalsample/pre_cutoff/macro_mich_outlook.jsonl,evaluation_prompts
 2_tasks,scripts/2_tasks/select_evalsample.py,data/householdbench_evalsample/pre_cutoff/macro_sce_revision.jsonl,evaluation_prompts
 2_tasks,scripts/2_tasks/select_evalsample.py,data/householdbench_evalsample/pre_cutoff/macro_sce_uncertainty.jsonl,evaluation_prompts
+2_tasks,scripts/2_tasks/check_test_prompts.py,output/householdbench/test_prompt_differences.csv,evaluation_prompt_check
 2_tasks,scripts/run_pipeline.py,data/householdbench/manifest.csv,task_manifest
 2_tasks,scripts/utils/task_publication.py,data/householdbench/splits/READY.json,split_provenance
 2_tasks,scripts/utils/task_publication.py,data/householdbench/splits/cons_cex_categories.csv,sample_splits

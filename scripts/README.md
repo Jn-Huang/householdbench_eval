@@ -134,6 +134,7 @@ post-cutoff rows with `release_date >= "2026-07-01"`; do not draw a new sample.
 | `scripts/2_tasks/<task_id>/01_make_table.py` | Constructs a task's table |
 | `scripts/2_tasks/<task_id>/02_render_prompts.py` | Renders that table as prompts |
 | `scripts/2_tasks/select_evalsample.py` | Selects the paper's evaluation prompts from completed tasks |
+| `scripts/2_tasks/check_test_prompts.py` | Counts the pre-cutoff test prompts that differ from the release, using the group checksums in `released_test_prompt_groups.csv` |
 | `scripts/3_xgboost/build.py` | Fits baseline models and writes predictions |
 | `scripts/utils/` | Shared functions used by the stages |
 | `data/raw/` | Source inputs |
@@ -214,7 +215,8 @@ source revisions or record ordering. If `--check-inputs` reports a mismatch,
 check the requested version, variables and format; changing the stored checksum
 does not make a different input equivalent. If the provider has revised the data
 since the release, `run_pipeline.py --allow-changed-inputs` warns and continues;
-the released test rows that are still in the data stay in the test sample. The
+the released test rows that are still in the data stay in the test sample, and
+the build ends by counting the test prompts that differ from the release. The
 option also lets `labor_cps_ui` continue when a CPS revision changes its expected
 row count, which otherwise stops the whole build.
 

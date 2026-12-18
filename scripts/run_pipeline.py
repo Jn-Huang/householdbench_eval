@@ -10,6 +10,8 @@ Use --xgboost to also fit the XGBoost baselines; by default the build stops afte
 the evaluation sample.
 Use --allow-changed-inputs to continue with a downloaded survey file whose checksum
 differs from the reference version, for example after a provider revised its data.
+The build ends by comparing the pre-cutoff test prompts with the release
+(scripts/2_tasks/check_test_prompts.py).
 """
 
 # %% 1. Paths, settings and required inputs
@@ -49,7 +51,7 @@ parser.add_argument(
 parser.add_argument(
     "--allow-changed-inputs", action="store_true",
     help="Warn instead of stopping when a downloaded survey file differs from the reference "
-         "version. Check the test prompts after the rebuild.",
+         "version. The build ends by counting the test prompts that differ from the release.",
 )
 parser.add_argument(
     "--xgboost", action="store_true",
@@ -172,7 +174,20 @@ if args.xgboost:
     )
 else:
     print("Skipped the XGBoost baselines; add --xgboost to fit them.", flush=True)
-print("HouseholdBench production build completed.", flush=True)
+
+
+# %% 6. Compare the test prompts with the release
+
+# Count the pre-cutoff test prompts of each task that match the release, changed or are
+# missing, and list the rows that differ. Rows that differ (exit code 3) are reported and
+# don't fail the build; any other failure does.
+check = subprocess.run(
+    [sys.executable, str(PROJECT_ROOT / "scripts/2_tasks/check_test_prompts.py")],
+    cwd=PROJECT_ROOT,
+)
+if check.returncode not in (0, 3):
+    raise SystemExit("Comparing the test prompts with the release failed; see the error above.")
 if args.allow_changed_inputs:
     print("Built with --allow-changed-inputs: the step logs in output/pipeline_logs name any input that "
-          "differs from the reference version. Check the test prompts before you use them.", flush=True)
+          "differs from the reference version.", flush=True)
+print("HouseholdBench production build completed.", flush=True)
