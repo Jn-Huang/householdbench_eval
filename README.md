@@ -168,7 +168,7 @@ Details are in [`scripts/README.md`](scripts/README.md).
    cap the number of simultaneous steps (each holds its data in memory), or `--jobs 1`
    to run them one after another. The outputs are the same either way. A full rebuild took
    25 minutes on 40 CPUs and used about 140 GiB of memory; with `--jobs 4` it took 38
-   minutes on 16 CPUs and at most 83 GiB. The pipeline stops after the evaluation sample; add `--xgboost` to also fit the
+   minutes on 16 CPUs and up to 92 GiB. The pipeline stops after the evaluation sample; add `--xgboost` to also fit the
    XGBoost reference models and write their predictions.
 
 6. **Find the outputs** in `data/householdbench/` (tables, prompts, splits, and XGBoost
