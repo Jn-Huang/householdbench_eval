@@ -1,6 +1,7 @@
 """The rebuild compares its pre-cutoff test prompts with the release by group checksums."""
 
 import csv
+import hashlib
 import importlib.util
 import json
 import sys
@@ -67,6 +68,16 @@ def test_the_shipped_groups_cover_every_released_test_row_in_groups_of_at_least_
     assert min(sizes.values()) >= GROUP_ROWS
 
 
+def test_the_shipped_checksums_and_the_prompt_checksum_are_the_published_ones():
+    # Pinned values: a change to the file or to how prompts are serialized must be deliberate.
+    path = ROOT / "scripts/2_tasks/released_test_prompt_groups.csv"
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == (
+        "05e7d470544863c97d6632cc42cac81a739221f051adab3a144291194a21a495")
+    rows = [{"id": "b", "time": "2010-01-01", "system": "You answer survey questions.", "user": "Größe: 5.10%"},
+            {"id": 12, "time": "2009-07-01", "system": "s", "user": "u"}]
+    assert prompt_checksum(rows) == "42b5f45c273a31fb9b6c1e21729b2c1463b631721ae49a5226e48273010718b4"
+
+
 def test_the_group_rule_matches_the_published_one():
     # Pinned values: the rule must stay the one the published checksums were made with.
     assert row_groups("labor_cps_ui", 200)[1] == ("1.5", "2.9", "3.12", "4.1", "5.17", "6.12", "7.16", "8.15")
@@ -99,6 +110,17 @@ def test_changed_missing_and_new_rows_are_counted_and_changed_rows_named():
     assert result.matching == 197
 
 
+def test_one_missing_row_names_no_matching_row_but_many_can():
+    rows = prompts(200)
+    released, checksums = release(rows)
+    one = compare_task(TASK, rows[1:], released, checksums)
+    assert (one.changed, one.missing) == ([], [1])
+    # A missing row makes its groups differ, so with half the rows gone, some matching rows
+    # are named too.
+    half = compare_task(TASK, rows[::2], released, checksums)
+    assert len(half.missing) == 100 and half.changed
+
+
 def test_the_report_and_the_file_list_changed_and_missing_rows(tmp_path):
     rows = prompts(200)
     released, checksums = release(rows)
@@ -128,19 +150,25 @@ def test_the_command_reads_a_folder_and_exits_with_one_when_rows_differ(tmp_path
     folder, output = tmp_path / "pre_cutoff", tmp_path / "out" / "differences.csv"
     folder.mkdir()
     (folder / f"{TASK}.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
-    assert command.main(["--prompts-dir", str(folder), "--output", str(output)]) == 0
+    arguments = ["--prompts-dir", str(folder), "--output", str(output)]
+    assert command.main(arguments) == 0
     assert "All 200 test prompts match the release." in capsys.readouterr().out
+    (folder / f"{TASK}.jsonl").write_text(json.dumps(rows[0])[:20] + "\n")  # a truncated file
+    assert command.main(arguments) == 2
+    assert "not a JSON object" in capsys.readouterr().err
     (folder / f"{TASK}.jsonl").unlink()  # a task without a file: every row is missing
-    assert command.main(["--prompts-dir", str(folder), "--output", str(output)]) == 1
+    assert command.main(arguments) == command.ROWS_DIFFER == 3
     assert "200 of 200 test prompts differ from the release: 0 changed and 200 missing." in capsys.readouterr().out
     assert len(output.read_text().splitlines()) == 201
 
 
 def test_unreadable_prompt_files_are_refused(tmp_path):
     path = tmp_path / "task.jsonl"
-    path.write_text(json.dumps({"id": "a", "time": TIME, "user": "no system text"}) + "\n")
-    with pytest.raises(ValueError, match="needs"):
-        read_prompts(path)
+    for row in ({"id": "a", "time": TIME, "user": "no system text"},
+                {"id": "a", "time": TIME, "system": None, "user": "u"}):
+        path.write_text(json.dumps(row) + "\n")
+        with pytest.raises(ValueError, match="needs"):
+            read_prompts(path)
     row = {"id": "a", "time": TIME, "system": "s", "user": "u"}
     path.write_text(json.dumps(row) + "\n" + json.dumps(row) + "\n")
     with pytest.raises(ValueError, match="more than once"):

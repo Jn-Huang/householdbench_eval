@@ -176,11 +176,12 @@ Details are in [`scripts/README.md`](scripts/README.md).
    prompts) and `output/` (construction summaries and diagnostics).
 
    The pipeline ends by comparing the 6,079 pre-cutoff test prompts with the release. For
-   each task it prints how many rows match, changed, are missing, or are new rows that took
-   the place of missing ones. Then it prints a total, such as `All 6,079 test prompts match
-   the release.` It lists the rows that changed or are missing in
+   each task it prints how many rows match, changed or are missing, and how many new rows
+   took the place of missing ones. Then it prints a total, such as `All 6,079 test prompts
+   match the release.` It lists the rows that changed or are missing in
    `output/householdbench/test_prompt_differences.csv`. To run the comparison on its own,
-   for example on prompts you copied elsewhere:
+   for example on prompts you copied elsewhere (it exits with 0 when all match and 3 when
+   some differ):
 
    ```bash
    uv run python scripts/2_tasks/check_test_prompts.py --prompts-dir data/householdbench_evalsample/pre_cutoff
@@ -191,10 +192,11 @@ Details are in [`scripts/README.md`](scripts/README.md).
    SHA-256 checksums over groups of at least 10 test rows, in
    [`scripts/2_tasks/released_test_prompt_groups.csv`](scripts/2_tasks/released_test_prompt_groups.csv).
    Each task's rows are put into groups 8 times, each time in a different order, and a row
-   is named as changed only when all 8 of its groups differ. One or two changed rows in a
-   task are named exactly; with many, a matching row is occasionally named as well. A
-   missing row is listed by its position in the released sample, because the repository
-   lists the released rows only by a hash.
+   is named as changed only when all 8 of its groups differ. A missing row makes its groups
+   differ too. With one or two changed or missing rows in a task, the rows named are exactly
+   the changed ones; with many, some matching rows are named as well. A missing row is
+   listed by its position in the released sample, because the repository lists the
+   released rows only by a hash.
 
    For the 17 released tasks, you can also compare the SHA-256 values in
    `data/householdbench_evalsample/manifest.csv` with the `manifest.csv` of the Hugging

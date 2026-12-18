@@ -6,9 +6,9 @@ checksums over groups of at least 10 test rows, in
 scripts/2_tasks/released_test_prompt_groups.csv.
 
 Each task's test rows are divided into groups 8 times, each time in a different order set by a
-hash. A rebuilt row is named as changed only when all 8 of its groups differ. One or two changed
-rows in a task are named exactly. With many changed rows, a matching row is occasionally named
-as well.
+hash. A rebuilt row is named as changed only when all 8 of its groups differ. A missing row makes
+its groups differ too. So with one or two changed or missing rows in a task the names are exact,
+and with many, matching rows can be named as well.
 """
 
 from __future__ import annotations
@@ -125,9 +125,14 @@ def read_prompts(path: Path) -> list[dict]:
         for number, line in enumerate(handle, start=1):
             if not line.strip():
                 continue
-            row = json.loads(line)
-            if not isinstance(row, dict) or any(name not in row for name in ("id", "time", "system", "user")):
-                raise ValueError(f"{path}, line {number}: a prompt needs `id`, `time`, `system` and `user`")
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                raise ValueError(f"{path}, line {number}: not a JSON object") from None
+            if (not isinstance(row, dict) or "id" not in row or "time" not in row
+                    or not all(isinstance(row.get(name), str) for name in ("system", "user"))):
+                raise ValueError(f"{path}, line {number}: a prompt needs `id`, `time`, and `system` and "
+                                 "`user` texts")
             rows.append(row)
     repeated = [key for key, count in Counter(map(row_key, rows)).items() if count > 1]
     if repeated:
@@ -169,7 +174,8 @@ def report(results: list[TaskResult]) -> list[str]:
                      f"{changed:,} changed and {missing:,} missing.")
     new = sum(len(result.new) for result in results)
     if new:
-        lines.append(f"{new:,} test prompts that the release doesn't have took the place of missing ones.")
+        lines.append(f"{new:,} rows in these files aren't released test rows; a rebuild adds one for each "
+                     "missing row it can replace.")
     return lines
 
 
