@@ -9,6 +9,7 @@ from typing import Any
 
 import pandas as pd
 
+from scripts.utils.released_floats import released_float
 from scripts.utils.task_registry import TASK_REGISTRY_PATH, TABLE_SCHEMA_FIELDS, load_task_registry
 
 
@@ -122,6 +123,8 @@ def read_public_table(
 
     Metadata and targets are required. The schema lists unconditional required
     predictors; conditional history and survey-branch checks remain in renderers.
+    Numbers are read by `released_float`, which gives the released prompts on every
+    platform, unless `float_precision` names a pandas parser.
     """
     spec = load_table_schema(schema_path)[task_id]
     text_columns = [*METADATA_COLUMNS, *spec["categorical_predictors"]]
@@ -131,7 +134,16 @@ def read_public_table(
         column: "string" if column in text_columns else "float64"
         for column in public_table_columns(task_id, schema_path=schema_path)
     }
-    table = pd.read_csv(path, dtype=dtypes, low_memory=False, float_precision=float_precision)
+    if float_precision is None:
+        numeric = [column for column, dtype in dtypes.items() if dtype == "float64"]
+        table = pd.read_csv(
+            path,
+            dtype={column: dtype for column, dtype in dtypes.items() if column not in numeric},
+            converters=dict.fromkeys(numeric, released_float),
+            low_memory=False,
+        )
+    else:
+        table = pd.read_csv(path, dtype=dtypes, low_memory=False, float_precision=float_precision)
     validate_public_table_schema(table, task_id=task_id, schema_path=schema_path)
     if table.empty:
         raise ValueError(f"{task_id}: public table is empty.")

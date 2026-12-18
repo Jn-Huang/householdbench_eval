@@ -133,7 +133,9 @@ Details are in [`scripts/README.md`](scripts/README.md).
    extract with its creation time, and each ICPSR archive includes a terms-of-use page
    that names the person who downloaded it. IPUMS serves only its current CPS
    revision, which differs from the one the release used in a few values, so a new CPS
-   extract cannot match the release's checksum either.
+   extract cannot match the release's checksum either. An extract made in October 2026
+   changed 17 post-cutoff rows, in `labor_cps_jobfind` and `labor_cps_separation`, and no
+   test prompt.
 
    | Source | Files | Provider | Save as, under `data/raw/` |
    |---|---:|---|---|
@@ -141,7 +143,7 @@ Details are in [`scripts/README.md`](scripts/README.md).
    | CPS Basic Monthly + Displaced Worker Supplement, 1976–2026 | 1 | [IPUMS CPS](https://cps.ipums.org/cps/) | `micro/cps/cps_basic.csv.gz` |
    | Census 1990 and 2000 1% samples | 1 | [IPUMS USA](https://usa.ipums.org/usa/) | `micro/census/census.gz` |
    | Michigan Surveys of Consumers, 1978–2026 | 1 | [SCA Cross-Section Archive](https://data.sca.isr.umich.edu/sda.php) | `micro/mich/mich.csv` |
-   | PSID-SHELF V2 (two archives, 18.7 GB) | 2 | [openICPSR 194322](https://doi.org/10.3886/E194322V2) | `micro/psid-shelf/PSIDSHELF_1968_2021_LONG_7.9_GB.zip` and `micro/psid-shelf/Construction_Files/Data/PSID_COMPLETE_MAIN_STUDY_1968_2021_FULL_10.8_GB.zip` |
+   | PSID-SHELF V2 (two archives, 1.4 GB; the file names give the unpacked sizes) | 2 | [openICPSR 194322](https://doi.org/10.3886/E194322V2) | `micro/psid-shelf/PSIDSHELF_1968_2021_LONG_7.9_GB.zip` and `micro/psid-shelf/Construction_Files/Data/PSID_COMPLETE_MAIN_STUDY_1968_2021_FULL_10.8_GB.zip` |
    | FRED-QD, July 2026 vintage | 1 | [St. Louis Fed](https://www.stlouisfed.org/research/economists/mccracken/fred-databases) | `macro/fred-qd/2026-07-QD.csv` |
 
    [`scripts/README.md`](scripts/README.md#manual-downloads) lists the exact variables,
@@ -163,9 +165,10 @@ Details are in [`scripts/README.md`](scripts/README.md).
 
    Source builders and tasks run in parallel on all available CPUs. Use `--jobs N` to
    cap the number of simultaneous steps (each holds its data in memory), or `--jobs 1`
-   to run them one after another. The outputs are the same either way. The pipeline
-   stops after the evaluation sample; add `--xgboost` to also fit the XGBoost reference
-   models and write their predictions.
+   to run them one after another. The outputs are the same either way. A full rebuild took
+   25 minutes on 40 CPUs and used about 140 GiB of memory; use a smaller `N` if you have
+   less. The pipeline stops after the evaluation sample; add `--xgboost` to also fit the
+   XGBoost reference models and write their predictions.
 
 6. **Find the outputs** in `data/householdbench/` (tables, prompts, splits, and XGBoost
    predictions with `--xgboost`), `data/householdbench_evalsample/` (the paper's test

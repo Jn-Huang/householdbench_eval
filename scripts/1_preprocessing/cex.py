@@ -14,6 +14,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from scripts.utils.io import exclusive_lock
+from scripts.utils.released_floats import released_float
 from scripts.utils.source_inputs import validate_source_inputs
 
 RAW_DIR = Path("data/raw/micro/cex/interview")
@@ -1238,6 +1239,28 @@ def write_release_date_coverage(coverage):
     output.to_csv(RELEASE_DATE_COVERAGE_PATH, index=False)
 
 
+def read_candidates(path):
+    """Read the interview records of every package, written to one temporary CSV."""
+    return pd.read_csv(
+        path,
+        dtype={
+            "newid": "string",
+            "cu_id": "string",
+            "cu_id_raw": "string",
+            "cex_panel_id": "string",
+            "cex_sample_design": "string",
+            "cex_source_package": "string",
+            "cex_source_member": "string",
+            "cex_quarter_token": "string",
+            "state": "string",
+        },
+        # Sums of two quarters need 17 digits, which pandas reads differently by platform.
+        converters={
+            column: released_float for column in FINAL_COLS if column.startswith("cons_")
+        },
+    )
+
+
 def main():
     validate_source_inputs("cex")
     INTERMEDIATE_DIR.mkdir(parents=True, exist_ok=True)
@@ -1283,21 +1306,7 @@ def main():
 
     pd.DataFrame(member_inventory_rows).to_csv(MEMBER_INVENTORY_PATH, index=False)
 
-    candidates = pd.read_csv(
-        TEMP_CSV_PATH,
-        dtype={
-            "newid": "string",
-            "cu_id": "string",
-            "cu_id_raw": "string",
-            "cex_panel_id": "string",
-            "cex_sample_design": "string",
-            "cex_source_package": "string",
-            "cex_source_member": "string",
-            "cex_quarter_token": "string",
-            "state": "string",
-        },
-    )
-    df = reconcile_cex_records(candidates)
+    df = reconcile_cex_records(read_candidates(TEMP_CSV_PATH))
 
     # Geography block quality checks: coverage and unexpected category levels.
     # These are logged as run-time diagnostics and intended to catch schema breaks.
