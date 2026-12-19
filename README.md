@@ -203,16 +203,24 @@ Details are in [`scripts/README.md`](scripts/README.md).
    manifest. Run from the repository root after the rebuild:
 
    ```bash
-   uv run --with huggingface_hub hf download householdbench/householdbench-eval manifest.csv \
-     --repo-type dataset --local-dir data/reference/householdbench-eval
+   curl -fsSL --create-dirs -o data/reference/householdbench-eval/manifest.csv \
+     https://huggingface.co/datasets/householdbench/householdbench-eval/resolve/main/manifest.csv &&
    uv run python - <<'PY'
+   from pathlib import Path
    import pandas as pd
+   import yaml
 
    def manifest(folder):
        rows = pd.read_csv(f"data/{folder}/manifest.csv", dtype=str, keep_default_na=False)
        return rows.set_index(["task_id", "split"], verify_integrity=True)[["rows", "prompt_sha256"]]
 
    release = manifest("reference/householdbench-eval")
+   config = Path("configs/experiments/householdbench_evalsample_pre_cutoff.yaml")
+   groups = yaml.safe_load(config.read_text())["task_groups"]
+   tasks = {task for group in groups for task in group["tasks"]}
+   expected = {(task, split) for task in tasks for split in ("pre_cutoff", "post_cutoff")}
+   if len(tasks) != 17 or set(release.index) != expected:
+       raise SystemExit("Public manifest task/split inventory differs from the expected 34 entries.")
    rebuilt = manifest("householdbench_evalsample").reindex(release.index)
    differences = release.compare(rebuilt, result_names=("release", "rebuilt"))
    if not differences.empty:
