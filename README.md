@@ -198,10 +198,29 @@ Details are in [`scripts/README.md`](scripts/README.md).
    listed by its position in the released sample, because the repository lists the
    released rows only by a hash.
 
-   For the 17 released tasks, you can also compare the SHA-256 values in
-   `data/householdbench_evalsample/manifest.csv` with the `manifest.csv` of the Hugging
-   Face test set (the rebuild overwrites a copy kept in that folder). This also covers the
-   post-cutoff test prompts.
+   To check the 17 public tasks across both test splits, download the release manifest
+   separately and compare its row counts and prompt SHA-256 values with the rebuilt
+   manifest. Run from the repository root after the rebuild:
+
+   ```bash
+   uv run --with huggingface_hub hf download householdbench/householdbench-eval manifest.csv \
+     --repo-type dataset --local-dir data/reference/householdbench-eval
+   uv run python - <<'PY'
+   import pandas as pd
+
+   def manifest(folder):
+       rows = pd.read_csv(f"data/{folder}/manifest.csv", dtype=str, keep_default_na=False)
+       return rows.set_index(["task_id", "split"], verify_integrity=True)[["rows", "prompt_sha256"]]
+
+   release = manifest("reference/householdbench-eval")
+   rebuilt = manifest("householdbench_evalsample").reindex(release.index)
+   differences = release.compare(rebuilt, result_names=("release", "rebuilt"))
+   if not differences.empty:
+       print(differences.to_string())
+       raise SystemExit(3)
+   print(f"All {len(release)} public task/split entries match.")
+   PY
+   ```
 
    When a provider has revised its data since the release, a few test prompts can differ
    or be missing. The pipeline keeps every released test row that is still in the data,
