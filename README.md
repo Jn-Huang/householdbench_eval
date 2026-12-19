@@ -198,10 +198,37 @@ Details are in [`scripts/README.md`](scripts/README.md).
    listed by its position in the released sample, because the repository lists the
    released rows only by a hash.
 
-   For the 17 released tasks, you can also compare the SHA-256 values in
-   `data/householdbench_evalsample/manifest.csv` with the `manifest.csv` of the Hugging
-   Face test set (the rebuild overwrites a copy kept in that folder). This also covers the
-   post-cutoff test prompts.
+   To check the 17 public tasks across both test splits, download the release manifest
+   separately and compare its row counts and prompt SHA-256 values with the rebuilt
+   manifest. Run from the repository root after the rebuild:
+
+   ```bash
+   curl -fsSL --create-dirs -o data/reference/householdbench-eval/manifest.csv \
+     https://huggingface.co/datasets/householdbench/householdbench-eval/resolve/main/manifest.csv &&
+   uv run python - <<'PY'
+   from pathlib import Path
+   import pandas as pd
+   import yaml
+
+   def manifest(folder):
+       rows = pd.read_csv(f"data/{folder}/manifest.csv", dtype=str, keep_default_na=False)
+       return rows.set_index(["task_id", "split"], verify_integrity=True)[["rows", "prompt_sha256"]]
+
+   release = manifest("reference/householdbench-eval")
+   config = Path("configs/experiments/householdbench_evalsample_pre_cutoff.yaml")
+   groups = yaml.safe_load(config.read_text())["task_groups"]
+   tasks = {task for group in groups for task in group["tasks"]}
+   expected = {(task, split) for task in tasks for split in ("pre_cutoff", "post_cutoff")}
+   if len(tasks) != 17 or set(release.index) != expected:
+       raise SystemExit("Public manifest task/split inventory differs from the expected 34 entries.")
+   rebuilt = manifest("householdbench_evalsample").reindex(release.index)
+   differences = release.compare(rebuilt, result_names=("release", "rebuilt"))
+   if not differences.empty:
+       print(differences.to_string())
+       raise SystemExit(3)
+   print(f"All {len(release)} public task/split entries match.")
+   PY
+   ```
 
    When a provider has revised its data since the release, a few test prompts can differ
    or be missing. The pipeline keeps every released test row that is still in the data,
