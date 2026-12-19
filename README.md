@@ -128,7 +128,8 @@ Details are in [`scripts/README.md`](scripts/README.md).
 3. **Download the 13 remaining files from their providers.** Most need a free
    account and acceptance of the provider's terms. Request the exact version listed:
    the pipeline checks every input before it builds anything. Every input must match
-   its stored checksum except three downloads, which are checked for presence only.
+   its stored checksum except nine files, which are checked for presence only: the CPS
+   extract, the Census extract, and the seven ICPSR CEX Diary ZIPs.
    The Census and CEX Diary files differ on every download: IPUMS stamps the Census
    extract with its creation time, and each ICPSR archive includes a terms-of-use page
    that names the person who downloaded it. IPUMS serves only its current CPS
